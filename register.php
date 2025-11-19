@@ -1,35 +1,103 @@
 <?php
-/* GIỮ NGUYÊN PHẦN XỬ LÝ PHP CŨ */
+session_start();
+
+// Kết nối database
+$servername = "localhost";
+$username = "root";
+$password = "";
+$dbname = "thuoc_db";
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+// Kiểm tra kết nối
+if ($conn->connect_error) {
+    die("Kết nối thất bại: " . $conn->connect_error);
+}
+$conn->set_charset("utf8mb4");
+
 $msg = "";
 $msg_type = ""; 
 
-if (!file_exists('uploads')) { mkdir('uploads', 0777, true); }
+if (!file_exists('uploads')) { 
+    mkdir('uploads', 0777, true); 
+}
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $fullname = htmlspecialchars(trim($_POST['fullname']));
-    $phone = htmlspecialchars(trim($_POST['phone']));
-    $email = htmlspecialchars(trim($_POST['email']));
+    $fullname = trim($_POST['fullname']);
+    $phone = trim($_POST['phone']);
+    $email = trim($_POST['email']);
     $password = $_POST['password'];
     $re_pass = $_POST['re_password'];
     
-    // Xử lý ảnh (giữ nguyên logic cũ)
+    // Xử lý ảnh
     $avatar_path = "default-avatar.png"; 
     if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] == 0) {
         $target_dir = "uploads/";
-        $target_file = $target_dir . time() . "_" . basename($_FILES["avatar"]["name"]);
-        move_uploaded_file($_FILES["avatar"]["tmp_name"], $target_file);
-        $avatar_path = $target_file;
+        $file_extension = strtolower(pathinfo($_FILES["avatar"]["name"], PATHINFO_EXTENSION));
+        $allowed_extensions = ['jpg', 'jpeg', 'png', 'gif'];
+        
+        if (in_array($file_extension, $allowed_extensions)) {
+            $target_file = $target_dir . time() . "_" . basename($_FILES["avatar"]["name"]);
+            if (move_uploaded_file($_FILES["avatar"]["tmp_name"], $target_file)) {
+                $avatar_path = $target_file;
+            }
+        }
     }
 
+    // Validate dữ liệu
     if (empty($fullname) || empty($phone) || empty($password)) {
-        $msg = "Vui lòng nhập đủ thông tin (*)"; $msg_type = "error";
+        $msg = "Vui lòng nhập đủ thông tin (*)"; 
+        $msg_type = "error";
+    } elseif (strlen($password) < 6) {
+        $msg = "Mật khẩu phải có ít nhất 6 ký tự!"; 
+        $msg_type = "error";
     } elseif ($password !== $re_pass) {
-        $msg = "Mật khẩu không khớp!"; $msg_type = "error";
+        $msg = "Mật khẩu không khớp!"; 
+        $msg_type = "error";
     } else {
-        $msg = "Đăng ký thành công! <br> <a href='index.php'>Về trang chủ ngay</a>"; 
-        $msg_type = "success";
+        // Kiểm tra email hoặc số điện thoại đã tồn tại chưa
+        $check_sql = "SELECT * FROM nguoi_dung WHERE Email = ? OR SoDienThoai = ?";
+        $stmt = $conn->prepare($check_sql);
+        $stmt->bind_param("ss", $email, $phone);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        if ($result->num_rows > 0) {
+            $msg = "Email hoặc số điện thoại đã được đăng ký!"; 
+            $msg_type = "error";
+        } else {
+            // Lưu mật khẩu không mã hóa
+            $vai_tro = 'user';
+            $ngay_tao = date('Y-m-d H:i:s');
+            
+            // Kiểm tra xem bảng có cột avatar không
+            $check_column = $conn->query("SHOW COLUMNS FROM nguoi_dung LIKE 'avatar'");
+            
+            if ($check_column->num_rows > 0) {
+                // Nếu có cột avatar, lưu cả avatar
+                $insert_sql = "INSERT INTO nguoi_dung (HoTen, Email, SoDienThoai, MatKhau, VaiTro, NgayTao, avatar) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                $stmt = $conn->prepare($insert_sql);
+                $stmt->bind_param("sssssss", $fullname, $email, $phone, $password, $vai_tro, $ngay_tao, $avatar_path);
+            } else {
+                // Nếu chưa có cột avatar, chỉ lưu thông tin cơ bản
+                $insert_sql = "INSERT INTO nguoi_dung (HoTen, Email, SoDienThoai, MatKhau, VaiTro, NgayTao) VALUES (?, ?, ?, ?, ?, ?)";
+                $stmt = $conn->prepare($insert_sql);
+                $stmt->bind_param("ssssss", $fullname, $email, $phone, $password, $vai_tro, $ngay_tao);
+            }
+            
+            if ($stmt->execute()) {
+                $msg = "Đăng ký thành công! <br> <a href='login.php' style='color: #03543f; font-weight: bold;'>Đăng nhập ngay</a>"; 
+                $msg_type = "success";
+            } else {
+                $msg = "Có lỗi xảy ra: " . $stmt->error; 
+                $msg_type = "error";
+            }
+        }
+        $stmt->close();
     }
 }
+
+$conn->close();
 ?>
 
 <!DOCTYPE html>
@@ -105,9 +173,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 </label>
             </div>
 
-            <div class="form-group"><input type="text" name="fullname" class="form-input" placeholder="Họ và tên (*)" required></div>
-            <div class="form-group"><input type="text" name="phone" class="form-input" placeholder="Số điện thoại (*)" required></div>
-            <div class="form-group"><input type="password" name="password" class="form-input" placeholder="Mật khẩu (*)" required></div>
+            <div class="form-group"><input type="text" name="fullname" class="form-input" placeholder="Họ và tên (*)" required value="<?php echo isset($_POST['fullname']) ? htmlspecialchars($_POST['fullname']) : ''; ?>"></div>
+            <div class="form-group"><input type="email" name="email" class="form-input" placeholder="Email" value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>"></div>
+            <div class="form-group"><input type="text" name="phone" class="form-input" placeholder="Số điện thoại (*)" required value="<?php echo isset($_POST['phone']) ? htmlspecialchars($_POST['phone']) : ''; ?>"></div>
+            <div class="form-group"><input type="password" name="password" class="form-input" placeholder="Mật khẩu (*)" required minlength="6"></div>
             <div class="form-group"><input type="password" name="re_password" class="form-input" placeholder="Nhập lại mật khẩu (*)" required></div>
 
             <button type="submit" class="btn-submit">Đăng Ký Ngay</button>
