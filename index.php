@@ -1,4 +1,10 @@
 <?php
+session_start();
+
+// Kiểm tra đăng nhập
+$is_logged_in = isset($_SESSION['user_logged_in']) && $_SESSION['user_logged_in'] === true;
+$user_name = $_SESSION['user_name'] ?? 'Khách';
+
 // Cấu hình trang
 $page_title = "Long Hoàn - Cửa hàng thuốc tây";
 $site_name = "Long Hoàn";
@@ -171,13 +177,30 @@ $product_tabs = ['Tất cả', 'Quà tặng', 'Phổ biến', 'Đề xuất', 'S
                         <strong>Nhà thuốc</strong>
                     </div>
                 </div>
-                <a href="login.php" class="action-item" style="text-decoration: none; color: inherit;">
-                    <i class="fas fa-user"></i>
-                    <div>
-                        <small>Tài khoản</small>
-                        <strong>Đăng nhập/Đăng ký</strong>
+                <?php if ($is_logged_in): ?>
+                    <div class="action-item" style="position: relative;">
+                        <i class="fas fa-user-circle"></i>
+                        <div>
+                            <small>Xin chào</small>
+                            <strong><?php echo htmlspecialchars($user_name); ?></strong>
+                        </div>
                     </div>
-                </a>
+                    <a href="logout.php" class="action-item" style="text-decoration: none; color: inherit;">
+                        <i class="fas fa-sign-out-alt"></i>
+                        <div>
+                            <small>Tài khoản</small>
+                            <strong>Đăng xuất</strong>
+                        </div>
+                    </a>
+                <?php else: ?>
+                    <a href="login.php" class="action-item" style="text-decoration: none; color: inherit;">
+                        <i class="fas fa-user"></i>
+                        <div>
+                            <small>Tài khoản</small>
+                            <strong>Đăng nhập/Đăng ký</strong>
+                        </div>
+                    </a>
+                <?php endif; ?>
                 <div class="action-item">
                     <i class="fas fa-file-alt"></i>
                     <div>

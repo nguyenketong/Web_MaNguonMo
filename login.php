@@ -24,24 +24,54 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // 1. Validate dữ liệu
     if (empty($username) || empty($password)) {
-        $msg = "Vui lòng nhập tên đăng nhập và mật khẩu!";
+        $msg = "Vui lòng nhập email/số điện thoại và mật khẩu!";
         $msg_type = "error";
     } else {
-        // 2. KIỂM TRA TRONG CSDL (Code mẫu giả lập)
-        // Ở đây bạn sẽ query database: SELECT * FROM users WHERE email = '$username' AND password = '...'
+        // 2. Kết nối database
+        $conn = new mysqli('localhost', 'root', '', 'thuoc_db');
         
-        // GIẢ LẬP: Mặc định cứ nhập đúng là "admin" / "123456" thì thành công (để bạn test)
-        // Hoặc cho phép đăng nhập mọi tài khoản để test giao diện
-        
-        // Giả sử đăng nhập thành công:
-        $_SESSION['user_logged_in'] = true;
-        $_SESSION['user_name'] = $username; // Lưu tên người dùng
-        
-        $msg = "Đăng nhập thành công! Đang chuyển hướng...";
-        $msg_type = "success";
-        
-        // Chuyển hướng về trang chủ sau 1.5 giây
-        header("refresh:1.5;url=index.php");
+        if ($conn->connect_error) {
+            $msg = "Lỗi kết nối database!";
+            $msg_type = "error";
+        } else {
+            $conn->set_charset("utf8mb4");
+            
+            // 3. Kiểm tra user trong database (theo Email hoặc SoDienThoai)
+            $check_sql = "SELECT * FROM nguoi_dung WHERE (Email = ? OR SoDienThoai = ?) AND MatKhau = ?";
+            $stmt = $conn->prepare($check_sql);
+            $stmt->bind_param("sss", $username, $username, $password);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            
+            if ($result->num_rows > 0) {
+                // Đăng nhập thành công
+                $user = $result->fetch_assoc();
+                
+                $_SESSION['user_logged_in'] = true;
+                $_SESSION['user_id'] = $user['MaNguoiDung'];
+                $_SESSION['user_name'] = $user['HoTen'];
+                $_SESSION['user_email'] = $user['Email'];
+                $_SESSION['login_method'] = 'normal';
+                
+                // Phân luồng theo vai trò
+                if ($user['VaiTro'] === 'admin') {
+                    $msg = "Đăng nhập thành công! Đang chuyển đến trang quản trị...";
+                    $msg_type = "success";
+                    header("refresh:1.5;url=admin/index.php");
+                } else {
+                    $msg = "Đăng nhập thành công! Đang chuyển hướng...";
+                    $msg_type = "success";
+                    header("refresh:1.5;url=index.php");
+                }
+            } else {
+                // Sai email/số điện thoại hoặc mật khẩu
+                $msg = "Email/Số điện thoại hoặc mật khẩu không đúng!";
+                $msg_type = "error";
+            }
+            
+            $stmt->close();
+            $conn->close();
+        }
     }
 }
 ?>

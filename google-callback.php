@@ -103,7 +103,7 @@ if ($result->num_rows > 0) {
     // Tạo user mới
     $vai_tro = 'user';
     $ngay_tao = date('Y-m-d H:i:s');
-    $mat_khau_random = bin2hex(random_bytes(8)); // Mật khẩu ngẫu nhiên cho tài khoản Google
+    $mat_khau_random = 'google123'; // Mật khẩu mặc định cho tài khoản Google
     
     // Kiểm tra có cột avatar và google_id không
     $check_avatar = $conn->query("SHOW COLUMNS FROM nguoi_dung LIKE 'avatar'");
