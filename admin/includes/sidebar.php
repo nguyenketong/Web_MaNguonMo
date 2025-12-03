@@ -23,11 +23,19 @@
         </a>
         <a href="manufacturers.php" class="nav-item">
             <i class="fas fa-industry"></i>
-            <span>Nước SX & Thương hiệu</span>
+            <span>Nước SX và Thương hiệu</span>
         </a>
         <a href="ingredients.php" class="nav-item">
             <i class="fas fa-flask"></i>
             <span>Thành phần</span>
+        </a>
+        <a href="side-effects.php" class="nav-item">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span>Tác dụng phụ</span>
+        </a>
+        <a href="target-users.php" class="nav-item">
+            <i class="fas fa-user-tag"></i>
+            <span>Đối tượng sử dụng</span>
         </a>
         <a href="orders.php" class="nav-item">
             <i class="fas fa-shopping-cart"></i>

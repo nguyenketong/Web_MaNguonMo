@@ -37,73 +37,63 @@ $menu_items = [
     'Liên hệ'
 ];
 
-// Danh sách sản phẩm
-$products = [
-    [
-        'id' => 1,
-        'name' => 'Gel lăm VITAMIN E - Mango and Avocado Oil Ozone',
-        'price' => '57.500đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+1',
-        'description' => 'Sản xuất với thành phần tự nhiên, sản phẩm có khả năng dưỡng ẩm, giúm mịn da, chống lão hóa da...'
-    ],
-    [
-        'id' => 2,
-        'name' => 'Xe đẩy 4 bánh Nuna Gold Rush SAFETY1ST',
-        'price' => '3.639.300đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+2',
-        'description' => 'Thiết kế hiện đại, khung xe chắc chắn, dễ gấp gọn, bánh xe linh hoạt, an toàn cho bé. Sản phẩm...'
-    ],
-    [
-        'id' => 3,
-        'name' => 'Nestlé NAN Organic 1, 2 - 4 hộp 900g',
-        'price' => '896.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+3',
-        'description' => 'Sản xuất theo tiêu chuẩn Hữu cơ Nestlé NAN Organic 1, 2 MBPS là sản phẩm dinh dưỡng dành cho...'
-    ],
-    [
-        'id' => 4,
-        'name' => 'Bột ngũ cốc cá cơi, gấm mại và hạt nạm nghiền - Heinz',
-        'price' => '165.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+4',
-        'description' => 'Sản xuất theo tiêu chuẩn quốc tế, sản phẩm bổ sung các chất dinh dưỡng cần thiết cho bé từ 6 tháng tuổi...'
-    ],
-    [
-        'id' => 5,
-        'name' => 'Combo 2 lon WAKODO GUNGUN 3, 1y2 850g',
-        'price' => '2.800.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+5',
-        'description' => 'Sản phẩm dinh dưỡng cao cấp từ Nhật Bản, giúp bé phát triển toàn diện...'
-    ],
-    [
-        'id' => 6,
-        'name' => 'Thùng thực phẩm bổ sung Metagenics A 350 viên',
-        'price' => '395.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+6',
-        'description' => 'Thực phẩm bổ sung vitamin và khoáng chất thiết yếu cho cơ thể...'
-    ],
-    [
-        'id' => 7,
-        'name' => 'Thực phẩm dinh dưỡng y học Ensure Gold Vigor',
-        'price' => '348.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+7',
-        'description' => 'Dinh dưỡng y học chuyên biệt, giúp tăng cường sức khỏe và năng lượng...'
-    ],
-    [
-        'id' => 8,
-        'name' => 'Abbott Grow 4 Hương Vani 900g',
-        'price' => '1.080.000đ',
-        'rating' => 5,
-        'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=Product+8',
-        'description' => 'Sữa bột dinh dưỡng cho trẻ từ 3 tuổi trở lên, giúp bé phát triển chiều cao và trí não...'
-    ],
-];
+// Kết nối database và lấy sản phẩm
+$conn = new mysqli('localhost', 'root', '', 'thuoc_db');
+$conn->set_charset("utf8mb4");
+
+$products = [];
+if ($conn->connect_error) {
+    // Nếu không kết nối được database, dùng dữ liệu mẫu
+    $products = [
+        [
+            'id' => 1,
+            'name' => 'Sản phẩm mẫu',
+            'price' => '0',
+            'rating' => 5,
+            'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=No+Database',
+            'description' => 'Không thể kết nối database'
+        ]
+    ];
+} else {
+    // Lấy sản phẩm từ database
+    $sql = "SELECT t.MaThuoc as id, t.TenThuoc as name, t.GiaBan as price, 
+            t.MoTa as description, t.HinhAnh as image, nt.TenNhomThuoc as category
+            FROM thuoc t 
+            LEFT JOIN nhom_thuoc nt ON t.MaNhomThuoc = nt.MaNhomThuoc 
+            ORDER BY t.MaThuoc DESC 
+            LIMIT 12";
+    
+    $result = $conn->query($sql);
+    
+    if ($result && $result->num_rows > 0) {
+        while ($row = $result->fetch_assoc()) {
+            $products[] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'price' => number_format($row['price'], 0, ',', '.') . 'đ',
+                'rating' => 5,
+                'image' => !empty($row['image']) ? $row['image'] : 'https://via.placeholder.com/200x200/f5f5f5/333?text=' . urlencode($row['name']),
+                'description' => !empty($row['description']) ? substr($row['description'], 0, 150) . '...' : 'Chưa có mô tả',
+                'category' => $row['category'] ?? 'Chưa phân loại'
+            ];
+        }
+    }
+    
+    // Nếu không có sản phẩm trong database, hiển thị thông báo
+    if (empty($products)) {
+        $products = [
+            [
+                'id' => 0,
+                'name' => 'Chưa có sản phẩm',
+                'price' => '0đ',
+                'rating' => 0,
+                'image' => 'https://via.placeholder.com/200x200/f5f5f5/333?text=No+Products',
+                'description' => 'Vui lòng thêm sản phẩm từ trang quản trị',
+                'category' => ''
+            ]
+        ];
+    }
+}
 
 // Danh sách bài viết
 $articles = [
@@ -208,13 +198,13 @@ $product_tabs = ['Tất cả', 'Quà tặng', 'Phổ biến', 'Đề xuất', 'S
                         <strong>Danh sách yêu thích</strong>
                     </div>
                 </div>
-                <div class="action-item">
+                <a href="cart.php" class="action-item" style="text-decoration: none; color: inherit;">
                     <i class="fas fa-shopping-cart"></i>
                     <div>
                         <small>Giỏ hàng</small>
-                        <strong>0 sản phẩm</strong>
+                        <strong id="cart-count"><?php echo isset($_SESSION['cart']) ? count($_SESSION['cart']) : 0; ?> sản phẩm</strong>
                     </div>
-                </div>
+                </a>
             </div>
         </div>
     </header>
@@ -437,5 +427,81 @@ $product_tabs = ['Tất cả', 'Quà tặng', 'Phổ biến', 'Đề xuất', 'S
     </footer>
 
     <script src="script.js"></script>
+    <script>
+        // Thêm vào giỏ hàng
+        document.querySelectorAll('.add-to-cart').forEach(button => {
+            button.addEventListener('click', function() {
+                const productId = this.getAttribute('data-product-id');
+                
+                fetch('cart-handler.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: `action=add&product_id=${productId}`
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Cập nhật số lượng giỏ hàng
+                        document.getElementById('cart-count').textContent = data.cart_count + ' sản phẩm';
+                        
+                        // Hiển thị thông báo
+                        alert('✓ Đã thêm vào giỏ hàng!');
+                        
+                        // Hoặc dùng notification đẹp hơn
+                        showNotification('Đã thêm vào giỏ hàng!');
+                    } else {
+                        alert('Có lỗi xảy ra: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Có lỗi xảy ra khi thêm vào giỏ hàng');
+                });
+            });
+        });
+        
+        // Hiển thị notification
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #1e5631;
+                color: white;
+                padding: 15px 25px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                z-index: 10000;
+                animation: slideIn 0.3s ease;
+            `;
+            notification.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+        
+        // CSS animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(400px); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(400px); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
 </body>
 </html>
+<?php 
+if (isset($conn)) {
+    $conn->close(); 
+}
+?>

@@ -66,6 +66,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
             }
             
+            // Thêm tác dụng phụ
+            if (!empty($_POST['tac_dung_phu'])) {
+                foreach ($_POST['tac_dung_phu'] as $index => $ma_tdp) {
+                    if (!empty($ma_tdp) && $ma_tdp != '0') {
+                        $do_tuong_phu = $conn->real_escape_string($_POST['do_tuong_phu'][$index] ?? '');
+                        $conn->query("INSERT INTO ct_tac_dung_phu (MaThuoc, MaTacDungPhu, DoTuongPhuThuoc) VALUES ($ma_thuoc, $ma_tdp, '$do_tuong_phu')");
+                    }
+                }
+            }
+            
             $msg = "Thêm thuốc thành công!";
             $msg_type = "success";
             header("refresh:1;url=products.php");
@@ -82,6 +92,7 @@ $nuoc_sx = $conn->query("SELECT * FROM nuoc_san_xuat ORDER BY TenNuocSX");
 $thuong_hieu = $conn->query("SELECT * FROM thuong_hieu ORDER BY TenThuongHieu");
 $thanh_phan = $conn->query("SELECT * FROM thanh_phan ORDER BY TenThanhPhan");
 $doi_tuong = $conn->query("SELECT * FROM doi_tuong_su_dung ORDER BY TenDoiTuong");
+$tac_dung_phu = $conn->query("SELECT * FROM tac_dung_phu ORDER BY TenTacDungPhu");
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -218,6 +229,29 @@ $doi_tuong = $conn->query("SELECT * FROM doi_tuong_su_dung ORDER BY TenDoiTuong"
                         <?php endwhile; ?>
                     </div>
                     
+                    <hr style="margin: 30px 0;">
+                    <h3 style="margin-bottom: 20px; color: #1e5631;">Tác dụng phụ</h3>
+                    
+                    <div id="tac-dung-phu-container">
+                        <div class="tac-dung-phu-item" style="display: grid; grid-template-columns: 2fr 1fr 40px; gap: 10px; margin-bottom: 10px;">
+                            <select name="tac_dung_phu[]" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px;">
+                                <option value="0">-- Chọn tác dụng phụ --</option>
+                                <?php while ($tdp = $tac_dung_phu->fetch_assoc()): ?>
+                                    <option value="<?php echo $tdp['MaTacDungPhu']; ?>">
+                                        <?php echo htmlspecialchars($tdp['TenTacDungPhu']); ?>
+                                    </option>
+                                <?php endwhile; ?>
+                            </select>
+                            <input type="text" name="do_tuong_phu[]" placeholder="Mức độ (Nhẹ/Vừa/Nặng)" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px;">
+                            <button type="button" onclick="removeTacDungPhu(this)" style="background: #f44336; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addTacDungPhu()" class="btn btn-secondary" style="margin-top: 10px;">
+                        <i class="fas fa-plus"></i> Thêm tác dụng phụ
+                    </button>
+                    
                     <div class="form-actions" style="margin-top: 30px;">
                         <button type="submit" class="btn btn-primary">
                             <i class="fas fa-save"></i> Lưu thuốc
@@ -243,6 +277,22 @@ $doi_tuong = $conn->query("SELECT * FROM doi_tuong_su_dung ORDER BY TenDoiTuong"
             const container = document.getElementById('thanh-phan-container');
             if (container.children.length > 1) {
                 btn.closest('.thanh-phan-item').remove();
+            }
+        }
+        
+        function addTacDungPhu() {
+            const container = document.getElementById('tac-dung-phu-container');
+            const firstItem = container.querySelector('.tac-dung-phu-item');
+            const newItem = firstItem.cloneNode(true);
+            newItem.querySelectorAll('input').forEach(input => input.value = '');
+            newItem.querySelector('select').selectedIndex = 0;
+            container.appendChild(newItem);
+        }
+        
+        function removeTacDungPhu(btn) {
+            const container = document.getElementById('tac-dung-phu-container');
+            if (container.children.length > 1) {
+                btn.closest('.tac-dung-phu-item').remove();
             }
         }
     </script>

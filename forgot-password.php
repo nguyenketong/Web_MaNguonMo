@@ -14,26 +14,90 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $msg = "Email không hợp lệ!";
         $msg_type = "error";
     } else {
-        // TODO: Kiểm tra email trong database và gửi link reset password
-        // Giả lập gửi email thành công
-        $msg = "Đã gửi link đặt lại mật khẩu đến email: <strong>$email</strong><br>Vui lòng kiểm tra hộp thư của bạn.";
-        $msg_type = "success";
+        // Kết nối database
+        $conn = new mysqli('localhost', 'root', '', 'thuoc_db');
+        $conn->set_charset("utf8mb4");
         
-        // Code mẫu gửi email (cần cấu hình SMTP):
-        /*
-        $reset_token = bin2hex(random_bytes(32));
-        $reset_link = "http://yourdomain.com/reset-password.php?token=$reset_token";
-        
-        // Lưu token vào database với thời gian hết hạn
-        // $conn->query("UPDATE users SET reset_token='$reset_token', reset_expires=DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE email='$email'");
-        
-        // Gửi email
-        $to = $email;
-        $subject = "Đặt lại mật khẩu - Long Hoàn";
-        $message = "Click vào link sau để đặt lại mật khẩu: $reset_link";
-        $headers = "From: noreply@longhoan.com";
-        mail($to, $subject, $message, $headers);
-        */
+        if ($conn->connect_error) {
+            $msg = "Lỗi kết nối database!";
+            $msg_type = "error";
+        } else {
+            // Kiểm tra email có tồn tại không
+            $stmt = $conn->prepare("SELECT MaNguoiDung, HoTen FROM nguoi_dung WHERE Email = ?");
+            $stmt->bind_param("s", $email);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            
+            if ($result->num_rows > 0) {
+                $user = $result->fetch_assoc();
+                
+                // Tạo token reset password
+                $reset_token = bin2hex(random_bytes(32));
+                $reset_expires = date('Y-m-d H:i:s', strtotime('+1 hour'));
+                
+                // Kiểm tra xem bảng có cột reset_token chưa
+                $check_column = $conn->query("SHOW COLUMNS FROM nguoi_dung LIKE 'reset_token'");
+                
+                if ($check_column->num_rows == 0) {
+                    // Thêm cột reset_token và reset_expires nếu chưa có
+                    $conn->query("ALTER TABLE nguoi_dung ADD COLUMN reset_token VARCHAR(100) NULL");
+                    $conn->query("ALTER TABLE nguoi_dung ADD COLUMN reset_expires DATETIME NULL");
+                }
+                
+                // Lưu token vào database
+                $update_stmt = $conn->prepare("UPDATE nguoi_dung SET reset_token = ?, reset_expires = ? WHERE Email = ?");
+                $update_stmt->bind_param("sss", $reset_token, $reset_expires, $email);
+                $update_stmt->execute();
+                
+                // Tạo link reset
+                $reset_link = "http://localhost/Web_MaNguonMo/reset-password.php?token=" . $reset_token;
+                
+                // Hiển thị link (trong thực tế sẽ gửi qua email)
+                $msg = "Link đặt lại mật khẩu đã được tạo!<br><br>";
+                $msg .= "<strong>Vì chưa cấu hình email, vui lòng copy link sau:</strong><br>";
+                $msg .= "<a href='$reset_link' target='_blank' style='color: #1e5631; word-break: break-all;'>$reset_link</a><br><br>";
+                $msg .= "<small>Link có hiệu lực trong 1 giờ</small>";
+                $msg_type = "success";
+                
+                // Code gửi email thật (cần cấu hình SMTP)
+                /*
+                $to = $email;
+                $subject = "Đặt lại mật khẩu - Long Hoàn";
+                $message = "
+                    <html>
+                    <body>
+                        <h2>Xin chào {$user['HoTen']},</h2>
+                        <p>Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản Long Hoàn.</p>
+                        <p>Click vào link sau để đặt lại mật khẩu:</p>
+                        <p><a href='$reset_link'>$reset_link</a></p>
+                        <p>Link này có hiệu lực trong 1 giờ.</p>
+                        <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+                    </body>
+                    </html>
+                ";
+                $headers = "MIME-Version: 1.0\r\n";
+                $headers .= "Content-type:text/html;charset=UTF-8\r\n";
+                $headers .= "From: Long Hoàn <noreply@longhoan.com>\r\n";
+                
+                if (mail($to, $subject, $message, $headers)) {
+                    $msg = "Đã gửi link đặt lại mật khẩu đến email: <strong>$email</strong><br>Vui lòng kiểm tra hộp thư của bạn.";
+                    $msg_type = "success";
+                } else {
+                    $msg = "Không thể gửi email. Vui lòng thử lại sau!";
+                    $msg_type = "error";
+                }
+                */
+                
+                $update_stmt->close();
+            } else {
+                // Không tìm thấy email (nhưng vẫn hiển thị thông báo chung để bảo mật)
+                $msg = "Nếu email này tồn tại trong hệ thống, bạn sẽ nhận được link đặt lại mật khẩu.";
+                $msg_type = "success";
+            }
+            
+            $stmt->close();
+            $conn->close();
+        }
     }
 }
 ?>

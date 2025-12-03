@@ -3,37 +3,75 @@ session_start();
 
 $msg = "";
 $msg_type = "";
-$token = isset($_GET['token']) ? $_GET['token'] : '';
+$token = $_GET['token'] ?? '';
+$valid_token = false;
+$user_email = '';
 
-// Kiểm tra token có hợp lệ không
-$token_valid = !empty($token); // TODO: Kiểm tra trong database
+// Kết nối database
+$conn = new mysqli('localhost', 'root', '', 'thuoc_db');
+$conn->set_charset("utf8mb4");
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $password = $_POST['password'];
-    $confirm_password = $_POST['confirm_password'];
-    $reset_token = $_POST['token'];
+// Kiểm tra token
+if (!empty($token)) {
+    $stmt = $conn->prepare("SELECT Email, HoTen, reset_expires FROM nguoi_dung WHERE reset_token = ?");
+    $stmt->bind_param("s", $token);
+    $stmt->execute();
+    $result = $stmt->get_result();
     
-    if (empty($password) || empty($confirm_password)) {
+    if ($result->num_rows > 0) {
+        $user = $result->fetch_assoc();
+        $user_email = $user['Email'];
+        
+        // Kiểm tra token còn hiệu lực không
+        if (strtotime($user['reset_expires']) > time()) {
+            $valid_token = true;
+        } else {
+            $msg = "Link đặt lại mật khẩu đã hết hạn. Vui lòng yêu cầu link mới.";
+            $msg_type = "error";
+        }
+    } else {
+        $msg = "Link đặt lại mật khẩu không hợp lệ!";
+        $msg_type = "error";
+    }
+    $stmt->close();
+}
+
+// Xử lý đặt lại mật khẩu
+if ($_SERVER["REQUEST_METHOD"] == "POST" && $valid_token) {
+    $new_password = $_POST['new_password'] ?? '';
+    $confirm_password = $_POST['confirm_password'] ?? '';
+    
+    if (empty($new_password) || empty($confirm_password)) {
         $msg = "Vui lòng nhập đầy đủ thông tin!";
         $msg_type = "error";
-    } elseif (strlen($password) < 6) {
+    } elseif (strlen($new_password) < 6) {
         $msg = "Mật khẩu phải có ít nhất 6 ký tự!";
         $msg_type = "error";
-    } elseif ($password !== $confirm_password) {
+    } elseif ($new_password !== $confirm_password) {
         $msg = "Mật khẩu xác nhận không khớp!";
         $msg_type = "error";
     } else {
-        // TODO: Cập nhật mật khẩu mới vào database
-        // $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-        // $conn->query("UPDATE users SET password='$hashed_password', reset_token=NULL WHERE reset_token='$reset_token'");
+        // Cập nhật mật khẩu mới (trong thực tế nên hash password)
+        $stmt = $conn->prepare("UPDATE nguoi_dung SET MatKhau = ?, reset_token = NULL, reset_expires = NULL WHERE reset_token = ?");
+        $stmt->bind_param("ss", $new_password, $token);
         
-        $msg = "Đặt lại mật khẩu thành công! Đang chuyển đến trang đăng nhập...";
-        $msg_type = "success";
-        header("refresh:2;url=login.php");
+        if ($stmt->execute()) {
+            $msg = "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập với mật khẩu mới.";
+            $msg_type = "success";
+            $valid_token = false; // Vô hiệu hóa form
+            
+            // Chuyển hướng sau 3 giây
+            header("refresh:3;url=login.php");
+        } else {
+            $msg = "Có lỗi xảy ra. Vui lòng thử lại!";
+            $msg_type = "error";
+        }
+        $stmt->close();
     }
 }
-?>
 
+$conn->close();
+?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -70,22 +108,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
 
-        .btn-back {
-            display: inline-flex; 
-            align-items: center; 
-            gap: 5px;
-            text-decoration: none; 
-            color: #777; 
-            font-size: 14px; 
-            font-weight: 600;
-            margin-bottom: 20px; 
-            transition: 0.3s;
-        }
-        .btn-back:hover { 
-            color: var(--color-primary); 
-            transform: translateX(-5px); 
-        }
-
         .card-header { 
             text-align: center; 
             margin-bottom: 30px; 
@@ -110,11 +132,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         .form-group { 
             margin-bottom: 20px; 
-            position: relative;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
         }
         .form-input {
             width: 100%; 
-            padding: 14px 50px 14px 20px;
+            padding: 14px 20px;
             border: 1px solid #ddd; 
             background-color: #fafafa;
             border-radius: var(--border-radius-pill);
@@ -126,19 +154,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             border-color: var(--color-primary); 
             background-color: #fff;
             box-shadow: 0 0 0 4px rgba(30, 86, 49, 0.1);
-        }
-
-        .toggle-password {
-            position: absolute;
-            right: 20px;
-            top: 50%;
-            transform: translateY(-50%);
-            cursor: pointer;
-            color: #999;
-            transition: 0.3s;
-        }
-        .toggle-password:hover {
-            color: var(--color-primary);
         }
 
         .btn-submit {
@@ -192,45 +207,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             color: #03543f; 
             border: 1px solid #84e1bc; 
         }
-        .alert-warning { 
-            background: #fff3cd; 
-            color: #856404; 
-            border: 1px solid #ffeaa7; 
-        }
 
-        .password-requirements {
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 15px;
-            margin-bottom: 20px;
-            font-size: 13px;
+        .password-strength {
+            margin-top: 8px;
+            font-size: 12px;
         }
-        .password-requirements h4 {
-            color: var(--color-primary);
-            margin-bottom: 10px;
-            font-size: 14px;
+        .strength-bar {
+            height: 4px;
+            background: #ddd;
+            border-radius: 2px;
+            margin-top: 5px;
+            overflow: hidden;
         }
-        .password-requirements ul {
-            list-style: none;
-            padding: 0;
+        .strength-bar-fill {
+            height: 100%;
+            transition: 0.3s;
+            width: 0%;
         }
-        .password-requirements li {
-            padding: 5px 0;
-            color: #666;
-        }
-        .password-requirements li i {
-            margin-right: 8px;
-            color: var(--color-primary);
-        }
+        .strength-weak { background: #f44336; width: 33%; }
+        .strength-medium { background: #ff9800; width: 66%; }
+        .strength-strong { background: #4caf50; width: 100%; }
     </style>
 </head>
 <body>
 
     <div class="reset-card">
-        <a href="login.php" class="btn-back">
-            <i class="fa fa-arrow-left"></i> Quay lại đăng nhập
-        </a>
-
         <div class="card-header">
             <i class="fas fa-key"></i>
             <h2>Đặt Lại Mật Khẩu</h2>
@@ -243,47 +244,38 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </div>
         <?php endif; ?>
 
-        <?php if (!$token_valid): ?>
-            <div class="alert-box alert-warning">
-                <i class="fas fa-exclamation-triangle"></i>
-                Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn!<br>
-                <a href="forgot-password.php" style="color: #856404; font-weight: bold;">Yêu cầu link mới</a>
-            </div>
-        <?php else: ?>
-            <div class="password-requirements">
-                <h4><i class="fas fa-shield-alt"></i> Yêu cầu mật khẩu:</h4>
-                <ul>
-                    <li><i class="fas fa-check-circle"></i> Ít nhất 6 ký tự</li>
-                    <li><i class="fas fa-check-circle"></i> Nên có chữ hoa, chữ thường</li>
-                    <li><i class="fas fa-check-circle"></i> Nên có số và ký tự đặc biệt</li>
-                </ul>
-            </div>
-
+        <?php if ($valid_token): ?>
             <form method="POST" action="">
-                <input type="hidden" name="token" value="<?php echo htmlspecialchars($token); ?>">
-                
                 <div class="form-group">
+                    <label><i class="fas fa-lock"></i> Mật khẩu mới</label>
                     <input 
                         type="password" 
-                        name="password" 
-                        id="password"
+                        name="new_password" 
+                        id="new_password"
                         class="form-input" 
-                        placeholder="Mật khẩu mới" 
+                        placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)" 
                         required
+                        minlength="6"
                     >
-                    <i class="fas fa-eye toggle-password" onclick="togglePassword('password')"></i>
+                    <div class="password-strength">
+                        <div class="strength-bar">
+                            <div class="strength-bar-fill" id="strength-bar"></div>
+                        </div>
+                        <span id="strength-text"></span>
+                    </div>
                 </div>
 
                 <div class="form-group">
+                    <label><i class="fas fa-lock"></i> Xác nhận mật khẩu</label>
                     <input 
                         type="password" 
                         name="confirm_password" 
                         id="confirm_password"
                         class="form-input" 
-                        placeholder="Xác nhận mật khẩu mới" 
+                        placeholder="Nhập lại mật khẩu mới" 
                         required
                     >
-                    <i class="fas fa-eye toggle-password" onclick="togglePassword('confirm_password')"></i>
+                    <small id="match-text" style="margin-top: 5px; display: block;"></small>
                 </div>
 
                 <button type="submit" class="btn-submit">
@@ -293,24 +285,59 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <?php endif; ?>
 
         <div class="login-link">
-            <a href="login.php">Quay lại đăng nhập</a>
+            <a href="login.php"><i class="fas fa-arrow-left"></i> Quay lại đăng nhập</a>
         </div>
     </div>
 
     <script>
-        function togglePassword(fieldId) {
-            const field = document.getElementById(fieldId);
-            const icon = field.nextElementSibling;
-            
-            if (field.type === 'password') {
-                field.type = 'text';
-                icon.classList.remove('fa-eye');
-                icon.classList.add('fa-eye-slash');
-            } else {
-                field.type = 'password';
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            }
+        // Kiểm tra độ mạnh mật khẩu
+        const passwordInput = document.getElementById('new_password');
+        const confirmInput = document.getElementById('confirm_password');
+        const strengthBar = document.getElementById('strength-bar');
+        const strengthText = document.getElementById('strength-text');
+        const matchText = document.getElementById('match-text');
+
+        if (passwordInput) {
+            passwordInput.addEventListener('input', function() {
+                const password = this.value;
+                let strength = 0;
+                
+                if (password.length >= 6) strength++;
+                if (password.length >= 10) strength++;
+                if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength++;
+                if (/\d/.test(password)) strength++;
+                if (/[^a-zA-Z\d]/.test(password)) strength++;
+                
+                strengthBar.className = 'strength-bar-fill';
+                if (strength <= 2) {
+                    strengthBar.classList.add('strength-weak');
+                    strengthText.textContent = 'Yếu';
+                    strengthText.style.color = '#f44336';
+                } else if (strength <= 3) {
+                    strengthBar.classList.add('strength-medium');
+                    strengthText.textContent = 'Trung bình';
+                    strengthText.style.color = '#ff9800';
+                } else {
+                    strengthBar.classList.add('strength-strong');
+                    strengthText.textContent = 'Mạnh';
+                    strengthText.style.color = '#4caf50';
+                }
+            });
+        }
+
+        // Kiểm tra mật khẩu khớp
+        if (confirmInput) {
+            confirmInput.addEventListener('input', function() {
+                if (this.value === '') {
+                    matchText.textContent = '';
+                } else if (this.value === passwordInput.value) {
+                    matchText.textContent = '✓ Mật khẩu khớp';
+                    matchText.style.color = '#4caf50';
+                } else {
+                    matchText.textContent = '✗ Mật khẩu không khớp';
+                    matchText.style.color = '#f44336';
+                }
+            });
         }
     </script>
 
