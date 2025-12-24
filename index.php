@@ -168,13 +168,13 @@ $product_tabs = ['Tất cả', 'Quà tặng', 'Phổ biến', 'Đề xuất', 'S
                     </div>
                 </div>
                 <?php if ($is_logged_in): ?>
-                    <div class="action-item" style="position: relative;">
+                    <a href="profile.php" class="action-item" style="text-decoration: none; color: inherit;">
                         <i class="fas fa-user-circle"></i>
                         <div>
                             <small>Xin chào</small>
                             <strong><?php echo htmlspecialchars($user_name); ?></strong>
                         </div>
-                    </div>
+                    </a>
                     <a href="logout.php" class="action-item" style="text-decoration: none; color: inherit;">
                         <i class="fas fa-sign-out-alt"></i>
                         <div>
@@ -286,16 +286,18 @@ $product_tabs = ['Tất cả', 'Quà tặng', 'Phổ biến', 'Đề xuất', 'S
                     <div class="products-grid">
                         <?php foreach ($products as $product): ?>
                             <div class="product-card">
-                                <div class="product-image">
-                                    <img src="<?php echo $product['image']; ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
-                                </div>
-                                <h3 class="product-name"><?php echo htmlspecialchars($product['name']); ?></h3>
-                                <div class="product-rating">
-                                    <?php for ($i = 0; $i < $product['rating']; $i++): ?>
-                                        <i class="fas fa-star"></i>
-                                    <?php endfor; ?>
-                                </div>
-                                <p class="product-price"><?php echo $product['price']; ?></p>
+                                <a href="product-detail.php?id=<?php echo $product['id']; ?>" style="text-decoration: none; color: inherit;">
+                                    <div class="product-image">
+                                        <img src="<?php echo $product['image']; ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
+                                    </div>
+                                    <h3 class="product-name"><?php echo htmlspecialchars($product['name']); ?></h3>
+                                    <div class="product-rating">
+                                        <?php for ($i = 0; $i < $product['rating']; $i++): ?>
+                                            <i class="fas fa-star"></i>
+                                        <?php endfor; ?>
+                                    </div>
+                                    <p class="product-price"><?php echo $product['price']; ?></p>
+                                </a>
                                 <button class="add-to-cart" data-product-id="<?php echo $product['id']; ?>">
                                     <i class="fas fa-shopping-cart"></i> Thêm vào giỏ hàng
                                 </button>

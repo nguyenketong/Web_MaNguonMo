@@ -41,9 +41,31 @@
             <i class="fas fa-shopping-cart"></i>
             <span>Quản lý đơn hàng</span>
         </a>
-        <a href="payments.php" class="nav-item">
-            <i class="fas fa-credit-card"></i>
-            <span>Thanh toán</span>
+        
+        <div style="padding: 10px 20px; color: rgba(255,255,255,0.5); font-size: 12px; text-transform: uppercase;">Kho & Tài chính</div>
+        
+        <a href="inventory.php" class="nav-item">
+            <i class="fas fa-warehouse"></i>
+            <span>Quản lý tồn kho</span>
+        </a>
+        <a href="suppliers.php" class="nav-item">
+            <i class="fas fa-truck"></i>
+            <span>Nhà cung cấp</span>
+        </a>
+        <a href="promotions.php" class="nav-item">
+            <i class="fas fa-tags"></i>
+            <span>Khuyến mãi</span>
+        </a>
+        <a href="reports.php" class="nav-item">
+            <i class="fas fa-chart-bar"></i>
+            <span>Báo cáo thống kê</span>
+        </a>
+        
+        <div style="padding: 10px 20px; color: rgba(255,255,255,0.5); font-size: 12px; text-transform: uppercase;">Khác</div>
+        
+        <a href="settings.php" class="nav-item">
+            <i class="fas fa-cog"></i>
+            <span>Cài đặt hệ thống</span>
         </a>
         <a href="../index.php" class="nav-item">
             <i class="fas fa-globe"></i>

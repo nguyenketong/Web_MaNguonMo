@@ -426,7 +426,7 @@ $email = "longhoan@gmail.com";
                 alert('Vui lòng đăng nhập để thanh toán!');
                 window.location.href = 'login.php';
             <?php else: ?>
-                alert('Chức năng thanh toán đang được phát triển!');
+                window.location.href = 'checkout.php';
             <?php endif; ?>
         }
     </script>
